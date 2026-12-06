@@ -40,11 +40,12 @@
 
   function render() {
     const grouped = Object.fromEntries(Object.entries(feed.near_earth_objects || {}).map(([date, entries]) => [date, entries.filter(matchesFilters)]).filter(([, entries]) => entries.length));
-    const objects = Object.values(grouped).flat();
-    const days = Object.keys(feed.near_earth_objects || {}).length;
+    const moonMode = viewSelect?.value === 'moon';
+    const inView = (neo) => !moonMode || distance(neo) <= LUNAR_DISTANCE_MILES;
+    const objects = Object.values(grouped).flat().filter(inView);
+    const days = Object.keys(grouped).filter((date) => grouped[date].some(inView)).length;
     const hazardous = objects.filter((neo) => neo.is_potentially_hazardous_asteroid).length;
     const metric = unitsSelect?.value === 'metric';
-    const moonMode = viewSelect?.value === 'moon';
     const distanceUnit = metric ? 'km' : 'mi';
     const speedUnit = metric ? 'km/h' : 'mph';
     const diameterUnit = metric ? 'm' : 'ft';
@@ -54,7 +55,7 @@
     summary.innerHTML = `<div class="stat"><span>TRACKED OBJECTS</span><strong>${objects.length}</strong><small>across ${days} days</small></div><div class="stat"><span>POTENTIALLY HAZARDOUS</span><strong>${hazardous.toString().padStart(2, '0')}</strong><small>NASA classification</small></div><div class="stat"><span>CLOSEST APPROACH</span><strong>${objects.length ? number(convertDistance(Math.min(...objects.map(distance)))) : '—'}</strong><small>${distanceUnit} from Earth</small></div>`;
 
     list.innerHTML = Object.keys(grouped).sort().map((date) => {
-      const entries = grouped[date].filter((neo) => !moonMode || distance(neo) <= LUNAR_DISTANCE_MILES).sort((a, b) => distance(a) - distance(b));
+      const entries = grouped[date].filter(inView).sort((a, b) => distance(a) - distance(b));
       if (!entries.length) return '';
       const zone = selectedZone();
       const dateLabel = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', timeZone: zone });
